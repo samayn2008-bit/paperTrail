@@ -1,14 +1,66 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
   TextInput,
   StyleSheet,
+  ActivityIndicator,
+  FlatList,
+  Pressable,
 } from 'react-native';
+import PaperCard from './PaperCard';
+import { searchPapers } from '../services/openalex';
 
 export default function ResearchScreen() {
   const [search, setSearch] = useState('');
+  const [papers, setPapers] = useState([]);
+  const [status, setStatus] = useState('idle');
+  const [error, setError] = useState('');
+  const [submittedQuery, setSubmittedQuery] = useState('');
+  const request = useRef(null);
+
+  useEffect(() => () => {
+    request.current?.abort();
+    request.current = null;
+  }, []);
+
+  async function submitSearch() {
+    const query = search.trim();
+    request.current?.abort();
+    request.current = null;
+    if (!query) {
+      setPapers([]);
+      setStatus('idle');
+      setError('');
+      return;
+    }
+
+    const controller = new AbortController();
+    request.current = controller;
+    setSubmittedQuery(query);
+    setStatus('loading');
+    setError('');
+    setPapers([]);
+    const timeout = setTimeout(() => controller.abort(), 15000);
+
+    try {
+      const results = await searchPapers(query, controller.signal);
+      if (request.current !== controller) return;
+      setPapers(results);
+      setStatus('success');
+    } catch (failure) {
+      if (request.current !== controller) return;
+      setError(controller.signal.aborted
+        ? 'The search took too long. Please try again.'
+        : failure instanceof TypeError
+          ? 'Could not connect. Check your internet connection and try again.'
+          : failure.message);
+      setStatus('error');
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
 
   return (
     <View style={styles.container}>
@@ -16,17 +68,56 @@ export default function ResearchScreen() {
 
       <TextInput
         style={styles.searchBar}
-        placeholder="Search datasets..."
+        placeholder="Search papers or topics..."
         placeholderTextColor="#8C8982"
         value={search}
         onChangeText={setSearch}
         returnKeyType="search"
+        onSubmitEditing={submitSearch}
+        autoCorrect={false}
+        accessibilityLabel="Search papers or topics"
       />
+      <Pressable
+        onPress={submitSearch}
+        disabled={!search.trim()}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.button, (!search.trim() || pressed) && styles.dimmed]}
+      >
+        <Text style={styles.buttonText}>Search</Text>
+      </Pressable>
+
+      {status === 'loading' && (
+        <View style={styles.message} accessibilityLiveRegion="polite">
+          <ActivityIndicator color="#414D3C" />
+          <Text style={styles.messageText}>Searching OpenAlex…</Text>
+        </View>
+      )}
+      {status === 'error' && <Text accessibilityRole="alert" style={styles.messageText}>{error}</Text>}
+      {status === 'success' && (
+        <FlatList
+          data={papers}
+          keyExtractor={(paper) => paper.id}
+          renderItem={({ item }) => <PaperCard paper={item} />}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          contentContainerStyle={styles.results}
+          ListHeaderComponent={<Text style={styles.resultLabel}>Results for “{submittedQuery}” · OpenAlex</Text>}
+          ListEmptyComponent={<Text style={styles.messageText}>No papers found. Try another title or topic.</Text>}
+          ListFooterComponent={papers.length > 0 ? <Text style={styles.resultLabel}>Showing up to 20 results.</Text> : null}
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  button: { minHeight: 48, backgroundColor: '#414D3C', borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginTop: 12, marginBottom: 20 },
+  buttonText: { color: '#FFFEFA', fontSize: 16, fontWeight: '600' },
+  dimmed: { opacity: 0.5 },
+  message: { alignItems: 'center', gap: 12, paddingVertical: 24 },
+  messageText: { color: '#625F57', fontSize: 15, lineHeight: 23 },
+  results: { paddingBottom: 36 },
+  resultLabel: { color: '#625F57', fontSize: 13, marginBottom: 16 },
   container: {
     flex: 1,
     backgroundColor: '#F7F3EA',

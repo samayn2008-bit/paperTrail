@@ -11,6 +11,9 @@ import {
 } from 'react-native';
 import PaperCard from './PaperCard';
 import { searchPapers } from '../services/openalex';
+import { router } from 'expo-router';
+
+
 
 export default function ResearchScreen() {
   const [search, setSearch] = useState('');
@@ -97,7 +100,19 @@ export default function ResearchScreen() {
         <FlatList
           data={papers}
           keyExtractor={(paper) => paper.id}
-          renderItem={({ item }) => <PaperCard paper={item} />}
+          renderItem={({ item }) => (
+            <PaperCard
+              paper={item}
+              onPress={() => {
+                const id = item.id.split('/').pop();
+
+                router.push({
+                  pathname: '/paper/[id]',
+                  params: { id },
+                });
+              }}
+            />
+          )}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           contentContainerStyle={styles.results}

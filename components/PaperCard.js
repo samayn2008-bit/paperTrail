@@ -1,9 +1,12 @@
 import React from 'react';
 import { Pressable, Text, StyleSheet } from 'react-native';
 
+//
 export default function PaperCard({ paper, onPress }) {
+  // Join author names with commas
   const authors = paper.authors.slice(0, 3).join(', ') || 'Authors unavailable';
-
+  
+  // toLocaleString formats number according to the device's preferences
   return (
     <Pressable
       onPress={onPress}
@@ -20,6 +23,7 @@ export default function PaperCard({ paper, onPress }) {
         {authors}
         {paper.authors.length > 3 ? ', et al.' : ''}
       </Text>
+
 
       <Text style={styles.meta}>
         {paper.year} · {paper.citationCount.toLocaleString()} citations

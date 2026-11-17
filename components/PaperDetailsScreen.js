@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getPaperDetails } from '../services/openalex';
 
@@ -146,17 +146,6 @@ export default function PaperDetailsScreen() {
       <Text selectable style={styles.abstract}>
         {paper.abstract || 'No abstract is available for this paper.'}
       </Text>
-
-      <Pressable
-        onPress={() => router.push({
-          pathname: '/graph/[id]',
-          params: { id: paperId },
-        })}
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-      >
-        <Text style={styles.buttonText}>Explore citations</Text>
-      </Pressable>
 
       {paper.sourceUrl ? (
         <>

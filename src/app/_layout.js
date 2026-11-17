@@ -23,6 +23,10 @@ export default function RootLayout() {
         name="paper/[id]"
         options={{ title: 'Paper details' }}
       />
+      <Stack.Screen
+        name="graph/[id]"
+        options={{ title: 'Citation graph' }}
+      />
     </Stack>
   );
 }

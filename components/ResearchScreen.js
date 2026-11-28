@@ -45,7 +45,8 @@ export default function ResearchScreen() {
     setStatus('loading');
     setError('');
     setPapers([]);
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    // Allow time for mobile networks and the local API proxy to respond.
+    const timeout = setTimeout(() => controller.abort(), 30000);
 
     try {
       const results = await searchPapers(query, controller.signal);
@@ -55,7 +56,7 @@ export default function ResearchScreen() {
     } catch (failure) {
       if (request.current !== controller) return;
       setError(controller.signal.aborted
-        ? 'The search took too long. Please try again.'
+        ? 'The search timed out. Check that the backend is running, then tap Search to try again.'
         : failure instanceof TypeError
           ? 'Could not connect. Check your internet connection and try again.'
           : failure.message);

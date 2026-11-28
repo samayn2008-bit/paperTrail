@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getPaperDetails } from '../services/openalex';
 
@@ -27,6 +27,8 @@ export default function PaperDetailsScreen() {
     const controller = new AbortController();
     let active = true;
 
+    // A route change or retry starts a fresh request and resets the loading UI.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setError('');
     setLinkError('');
@@ -146,6 +148,14 @@ export default function PaperDetailsScreen() {
       <Text selectable style={styles.abstract}>
         {paper.abstract || 'No abstract is available for this paper.'}
       </Text>
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push({ pathname: '/knowledge-tree', params: { id: paperId } })}
+        style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+      >
+        <Text style={styles.buttonText}>Explore Knowledge Tree</Text>
+      </Pressable>
 
       {paper.sourceUrl ? (
         <>

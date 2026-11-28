@@ -19,6 +19,7 @@ export default function RootLayout() {
         name="research"
         options={{ headerShown: false }}
       />
+      <Stack.Screen name="knowledge-tree" options={{ headerShown: false, gestureEnabled: false }} />
       <Stack.Screen
         name="paper/[id]"
         options={{ title: 'Paper details' }}

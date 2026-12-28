@@ -19,13 +19,16 @@
     "start": "node scripts/dev.mjs",
     "android": "node scripts/dev.mjs --android",
     "ios": "node scripts/dev.mjs --ios",
-    "web": "node scripts/dev.mjs --web",
+    "web": "node backend/server.mjs --web",
     "backend": "node backend/server.mjs",
     "test:backend": "node --test backend/proxy.test.mjs",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "test": "node --test backend/*.test.mjs graph/*.test.mjs web/*.test.mjs",
+    "check:web": "tsc --noEmit --allowJs --checkJs --skipLibCheck --module preserve --target esnext --strict false --types react-native,node web/app.mjs web/api.mjs backend/server.mjs"
   },
   "private": true,
   "devDependencies": {
+    "@types/three": "0.171.0",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
     "typescript": "~6.0.3"

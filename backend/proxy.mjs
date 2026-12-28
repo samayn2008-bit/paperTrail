@@ -3,29 +3,37 @@
 import { createServer } from 'node:http';
 import { backendProtocol } from './protocol.mjs';
 
-// Local-development proxy. Only the works endpoint and app query parameters
+// Local-development proxy. Only works and constrained author lookup and app query parameters
 // are accepted; credentials and arbitrary upstream URLs cannot be supplied.
 
 // Accepts OpenAlex API key and Node's fetch
-export function createProxy({ apiKey, fetchImpl = fetch }) {
+export function createProxy({ apiKey, fetchImpl = fetch, site, research = undefined }) {
   // Variables to track rate limits and caching
   let windowStart = Date.now();
   let requests = 0;
+  const cors = site ? {} : { 'Access-Control-Allow-Origin': '*' };
   const cache = new Map(); // Store recent OpenAlex responses
 
   // Set HTTP status code, JSON content type, CORS permission for backend access, and resets cache
   function send(res, status, body, headers = {}) {
-    res.writeHead(status, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store', ...headers });
+    res.writeHead(status, { 'Content-Type': 'application/json', ...cors, 'Cache-Control': 'no-store', ...headers });
     res.end(JSON.stringify(body));
   }
 
   
   return createServer(async (req, res) => {
-    if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS' }); res.end(); return; }
+    if (site && research && req.url==='/research') return research(req,res,send);
+    if (req.method === 'OPTIONS') { res.writeHead(204, { ...cors, 'Access-Control-Allow-Methods': 'GET, OPTIONS' }); res.end(); return; }
     if (req.method !== 'GET') return send(res, 405, { error: 'Only GET requests are supported.' });
-    const url = new URL(req.url, 'http://localhost');
+    let url;
+    try { url = new URL(req.url, 'http://localhost'); }
+    catch { return send(res, 400, { error: 'Invalid URL.' }); }
+    if (site?.(url.pathname, res)) return;
     if (url.pathname === '/health') return send(res, 200, { ok: true, configured: Boolean(apiKey), ...backendProtocol });
-    if (!/^\/openalex\/works(?:\/W\d+)?$/i.test(url.pathname)) return send(res, 404, { error: 'Not found.' });
+    const authors = url.pathname === '/openalex/authors';
+    if (authors && (!url.searchParams.get('search') || url.searchParams.get('select')!=='id,display_name' ||
+      [...url.searchParams.keys()].some(k=>!['search','select','per_page'].includes(k)))) return send(res,404,{error:'Not found.'});
+    if (!authors && !/^\/openalex\/works(?:\/W\d+)?$/i.test(url.pathname)) return send(res, 404, { error: 'Not found.' });
     if (!apiKey) return send(res, 503, { error: 'Add OPENALEX_API_KEY to the backend .env file, then restart the backend.' });
     const allowed = new Set(['search', 'select', 'per_page', 'page', 'filter', 'sort', 'cursor']);
     
@@ -34,7 +42,7 @@ export function createProxy({ apiKey, fetchImpl = fetch }) {
       if (value.length > 2000) return send(res, 400, { error: 'Query parameter exceeds the supported length.', code: 'QUERY_PARAMETER_TOO_LONG' });
     }
     
-    for (const [name, max] of [['per_page', 20], ['page', 100]]) {
+    for (const [name, max] of Object.entries({ per_page: 20, page: 100 })) {
       const value = url.searchParams.get(name);
       if (value && (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > max)) return send(res, 400, { error: `Invalid ${name}.` });
     }

@@ -61,3 +61,13 @@ test('health identifies pagination support and launcher rejects the old backend'
   assert.equal(isCompatibleBackend({...result.body,configured:false}), false);
   assert(!JSON.stringify(result.body).includes('secret'));
 });
+test('author lookup accepts only the restricted search projection',async()=>{
+  const server=createProxy({apiKey:'test',fetchImpl:async url=>{
+    assert.equal(url.pathname,'/authors');
+    return Response.json({results:[]});
+  }});
+  const path='/openalex/authors?search=Tester&select=id,display_name&per_page=20';
+  assert.equal((await call(server,path)).status,200);
+  assert.equal((await call(server,path+'&filter=x')).status,404);
+  assert.equal((await call(server,'/openalex/authors?search=x')).status,404);
+});

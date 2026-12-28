@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PaperTrail — Explore academic research</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/web/app.mjs"></script>
+<link rel="stylesheet" href="/web/tree.css">
+</head>
+<body>
+<header>
+  <a href="#home" class="brand"><svg viewBox="0 0 40 40" width="38" aria-hidden="true"><path fill="#b44b2b" d="M1 16 39 3 28 37 17 25 10 32 11 22Z"/><path fill="#f7f2e8" d="m11 22 23-15-19 17-5 8Z"/></svg>PaperTrail</a>
+  <button id="about">About PaperTrail</button>
+</header>
+<main>
+  <section id="intro">
+    <h1>Follow the <em>paper trail.</em></h1>
+    <p>Search academic papers and explore the citations that connect them.</p>
+  </section>
+  <form role="search">
+    <svg width="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    <input type="search" aria-label="Search papers" placeholder="Search by paper title or topic" required maxlength="500">
+    <button class="primary">Search <span>→</span></button>
+  </form>
+  <nav id="examples">Try
+    <a href="#search/Neural%20networks">Neural networks</a>
+    <a href="#search/Climate%20change">Climate change</a>
+    <a href="#search/Quantum%20computing">Quantum computing</a>
+  </nav>
+  <section id="content" aria-live="polite"></section>
+</main>
+<dialog><h2>About PaperTrail</h2><p>Search the OpenAlex research catalog, open a paper and choose Knowledge Tree. Arrows point from a citing paper to the paper it references. Drag to orbit, scroll or pinch to zoom, and use two fingers or Shift-drag to pan. Double-click a node to focus.</p><p>Select any node to read about the paper and expand its connections. Larger nodes indicate more citations.</p><button class="primary">Close</button></dialog>
+</body>
+</html>

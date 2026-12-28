@@ -1,3 +1,4 @@
+import {reconstructAbstract,getSourceUrl,normalizeWork,workFields} from './work.mjs';
 import { fetchOpenAlex } from './api';
 
 // Connect to OpenAlex API and retrieve information about research papers
@@ -27,59 +28,6 @@ export async function searchPapers(query, signal) {
   }));
 }
 
-// Rebuild abstract text
-// OpenAlex's abstract_inverted_index represents words and positions 
-function reconstructAbstract(index) {
-  if (!index || typeof index !== 'object') return null;
-
-  const words = [];
-
-  for (const [word, positions] of Object.entries(index)) {
-    if (!Array.isArray(positions)) continue;
-
-    for (const position of positions) {
-      if (Number.isInteger(position) && position >= 0) {
-        words.push({ word, position });
-      }
-    }
-  }
-
-  return words
-    .sort((a, b) => a.position - b.position)
-    .map((entry) => entry.word)
-    .join(' ') || null;
-}
-
-// Retrieves URL
-function getSourceUrl(work) {
-  const candidates = [
-    work.doi,
-    work.primary_location?.landing_page_url,
-    work.best_oa_location?.landing_page_url,
-  ];
-
-  return candidates.find(
-    (url) => typeof url === 'string' && /^https?:\/\//i.test(url)
-  ) || null;
-}
-
-function normalizeWork(work) {
-  return {
-    id: work.id,
-    title: work.display_name || 'Untitled paper',
-    authors: (work.authorships || []).map((entry) => entry.author?.display_name).filter(Boolean),
-    year: work.publication_year ?? null,
-    citationCount: work.cited_by_count ?? 0,
-    citationCountKnown: Number.isInteger(work.cited_by_count) && work.cited_by_count >= 0,
-    referencesKnown: Array.isArray(work.referenced_works),
-    references: Array.isArray(work.referenced_works) ? work.referenced_works : [],
-    abstract: reconstructAbstract(work.abstract_inverted_index),
-    sourceUrl: getSourceUrl(work),
-  };
-}
-
-// Small pages: references follow OpenAlex's reference order; citing papers rank by citations.
-const workFields = 'id,display_name,publication_year,authorships,cited_by_count,referenced_works,abstract_inverted_index,doi,primary_location,best_oa_location';
 const cache = new Map();
 async function citationJson(path, signal) {
   const cached = cache.get(path);
@@ -169,4 +117,39 @@ export async function getPaperDetails(id, signal) {
     abstract: reconstructAbstract(work.abstract_inverted_index),
     sourceUrl: getSourceUrl(work),
   };
+}
+
+// Navigator pages are independent of manual expand/collapse cursors.
+export async function navigatorPage({author,authorIds=[],cites,ids,query,page=1,terms=''},signal) {
+  const params=new URLSearchParams({per_page:'20'});
+  if (author) {
+    params.set('search',author);
+    params.set('select','id,display_name');
+    const data=await citationJson('/authors?'+params,signal);
+    if (!Array.isArray(data.results)) throw Error('Invalid author response.');
+    return {authors:data.results,more:data.meta?.count>data.results.length};
+  }
+  const filters=[];
+  if (authorIds.length) {
+    if (!authorIds.every(id=>/^A\d+$/.test(id))) throw Error('Invalid OpenAlex author.');
+    filters.push('author.id:'+authorIds.join('|'));
+  }
+  if (ids) filters.push('openalex_id:'+ids.map(shortWorkId).join('|'));
+  if (cites) filters.push('cites:'+shortWorkId(cites));
+  if (query) {
+    const {publication_year_min:min,publication_year_max:max,minimum_citations:count}=query;
+    if (![min,max,count].every(Number.isSafeInteger)) throw Error('Invalid numeric filter.');
+    if (min || max) filters.push('publication_year:'+(min||'')+'-'+(max||''));
+    if (count) filters.push('cited_by_count:>'+(count-1));
+    const sort={citations:'cited_by_count:desc',oldest:'publication_year:asc',newest:'publication_year:desc'}[query.sort];
+    if (sort) params.set('sort',sort);
+  }
+  if (terms) params.set('search',terms);
+  if (filters.length) params.set('filter',filters.join(','));
+  params.set('page',String(page));
+  params.set('select',workFields);
+  const data=await citationJson('/works?'+params,signal);
+  if (!Array.isArray(data.results)) throw Error('Invalid OpenAlex response.');
+  return {papers:data.results.filter(p=>/^W\d+$/i.test(p.id?.split('/').pop())).map(normalizeWork),
+    more:data.meta?.count!=null ? page*20<data.meta.count : data.results.length===20};
 }
